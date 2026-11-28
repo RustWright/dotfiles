@@ -35,6 +35,17 @@
   },
   "model": "opus",
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.dotfiles/scripts/disk-guard.py"
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "matcher": "",
