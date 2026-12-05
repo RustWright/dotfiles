@@ -180,6 +180,12 @@ WORK_LOCK="/tmp/claude-session-work.$(printf '%s' "${CWD:-no-repo}" | md5sum | c
     GATE_RESULT="$("$DOTFILES/public-gate.sh" "$CWD" 2>&1)"
     [ -n "$GATE_RESULT" ] && say "$GATE_RESULT"
 
+    # SIZE GATE, every repo: unstage anything over 50 MB before it can block every later
+    # push (GitHub rejects files over 100 MB). Local-only, with no network, so it is safe
+    # here. See size-gate.sh for the 2026-11-24 incident behind it.
+    SIZE_RESULT="$("$DOTFILES/size-gate.sh" "$CWD" 2>&1)"
+    [ -n "$SIZE_RESULT" ] && say "$SIZE_RESULT"
+
     # No "did we commit?" flag is kept: the pusher decides what to push from the branch
     # actually being ahead of its upstream, which also retries whatever an earlier killed
     # run stranded.

@@ -79,12 +79,48 @@ push_if_ahead() {
     log "$label: nothing to push"
     return 0
   fi
-  if out="$(timeout 30 git -C "$repo" push 2>&1)"; then
+  local rc cause fix limit=60
+  out="$(GIT_TERMINAL_PROMPT=0 timeout "$limit" git -C "$repo" push 2>&1)"; rc=$?
+  if [ "$rc" -eq 0 ]; then
     log "$label: pushed $ahead commit(s)"
     return 0
   fi
-  log "WARNING: $label push FAILED or timed out — committed locally but NOT on the remote (usually the branch moved on another device). Fix: git -C $repo pull --rebase && git -C $repo push"
-  log "  git said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-400)"
+  # NAME THE CAUSE. This used to log one generic line blaming "the branch moved on another
+  # device", with the timeout at 30 s. On 2026-11-24 the real cause was a 217 MB file, and
+  # the timeout killed git before GitHub's refusal arrived, so "git said:" came back empty.
+  # Eleven days of the wrong fix hint followed. Each cause gets its own fix.
+  if [ "$rc" -eq 124 ]; then
+    cause="timed out after ${limit}s (usually a large upload: see the largest outgoing files below)"
+    fix="find the big file, gitignore it or move it out, drop it from the unpushed commits, then: git -C $repo push"
+  elif printf '%s' "$out" | grep -qE "GH001|exceeds GitHub's file size limit|Large files detected"; then
+    cause="GitHub rejected a file over its 100 MB limit"
+    fix="drop that file from the unpushed commits (it can stay on disk, gitignored), then: git -C $repo push"
+  elif printf '%s' "$out" | grep -qE "non-fast-forward|fetch first|\[rejected\]"; then
+    cause="the remote has commits this device lacks (another device pushed)"
+    fix="git -C $repo pull --rebase && git -C $repo push"
+  elif printf '%s' "$out" | grep -qiE "could not read Username|Authentication failed|Permission denied|403"; then
+    cause="authentication failed"
+    fix="check gh auth status / credentials on this device, then: git -C $repo push"
+  elif printf '%s' "$out" | grep -qiE "Could not resolve host|unable to access|Connection (timed out|refused)"; then
+    cause="network unreachable"
+    fix="nothing to fix in the repo; the next session end retries automatically"
+  else
+    cause="push failed (exit $rc)"
+    fix="read 'git said' below, then: git -C $repo push"
+  fi
+  log "WARNING: $label push FAILED: $cause. Committed locally but NOT on the remote."
+  if [ -n "$out" ]; then
+    log "  git said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-600)"
+  else
+    log "  git said: nothing (killed before it replied)"
+  fi
+  # The largest blobs waiting to go out. The cheapest clue for a timeout or size refusal.
+  local big
+  big="$(git -C "$repo" rev-list --objects '@{u}..HEAD' 2>/dev/null \
+    | git -C "$repo" cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' 2>/dev/null \
+    | awk '$1=="blob" && $2>10485760 {printf "%s (%d MB); ", $3, $2/1048576}' | head -c 600)"
+  [ -n "$big" ] && log "  outgoing files over 10 MB: $big"
+  log "  fix: $fix"
   return 1
 }
 

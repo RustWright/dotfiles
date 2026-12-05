@@ -197,7 +197,7 @@ main() {
         N="$(grep -c '' "$M" 2>/dev/null || echo 0)"
         [ "${N:-0}" -gt 0 ] || continue
         if [ "$DEV" = "$(hostname)" ]; then
-          echo "session-start: WARNING — the public-repo gate is holding $N file(s) on THIS device ($DEV), uncommitted and unpushed:"
+          echo "session-start: WARNING — a commit gate (public-repo or size) is holding $N file(s) on THIS device ($DEV), uncommitted and unpushed:"
         else
           echo "session-start: WARNING — device '$DEV' is holding $N file(s) that are NOT on this machine and will not sync until resolved THERE:"
         fi
@@ -264,7 +264,7 @@ main() {
     [ -n "$R" ] && [ -d "$R/.git" ] || continue
     A="$(git -C "$R" rev-list --count '@{u}..HEAD' 2>/dev/null || echo 0)"
     [ "${A:-0}" -gt 0 ] || continue
-    echo "session-start: WARNING — $R has $A commit(s) NOT on the remote. They will not reach your other device. Check /tmp/claude-session-end-debug.log for the failure, then: git -C $R pull --rebase && git -C $R push"
+    echo "session-start: WARNING — $R has $A commit(s) NOT on the remote. They will not reach your other device. The last 'push FAILED' WARNING in /tmp/claude-session-end-debug.log names the cause and the fix for it. Don't assume it's a pull --rebase."
   done
 
   # ── canary: untracked files about to be PUBLISHED to a public repo ──────────
