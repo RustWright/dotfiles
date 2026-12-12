@@ -31,7 +31,7 @@ if ! git -C "$target" check-ignore -q .private-identity-denylist; then
     echo "!! .private-identity-denylist is NOT gitignored in $target. Add it first." >&2
     exit 1
 fi
-install -m 0644 "$src" "$target/.private-identity-denylist"
+install -m 0600 "$src" "$target/.private-identity-denylist"
 echo ">> denylist -> $target/.private-identity-denylist"
 
 if [ -f "$target/.githooks/pre-commit" ]; then
